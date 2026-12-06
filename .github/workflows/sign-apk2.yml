@@ -1,0 +1,33 @@
+name: Sign APK v2
+on:
+  push:
+    paths:
+      - .github/workflows/sign-apk2.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sign APK
+        run: |
+          set -x
+          keytool -genkeypair -keystore app.keystore -alias voiceplaces -keyalg RSA -keysize 2048 -validity 10000 -storepass voiceplaces -keypass voiceplaces -dname "CN=Voice Places,OU=App,O=Lab,L=Casa,S=Casa,C=MA"
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          BT=$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -n1)
+          echo "build-tools: $BT"
+          "$BT/zipalign" -f -p 4 voice-places-unsigned.apk aligned.apk
+          "$BT/apksigner" sign --ks app.keystore --ks-pass pass:voiceplaces --key-pass pass:voiceplaces --out voice-places-signed.apk aligned.apk
+          "$BT/apksigner" verify --print-certs voice-places-signed.apk
+          ls -la voice-places-signed.apk
+      - name: Commit signed APK
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f voice-places-signed.apk
+          git commit -m "Signed APK [skip ci]"
+          git push
