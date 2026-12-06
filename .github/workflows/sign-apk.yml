@@ -1,0 +1,33 @@
+name: Sign APK
+on:
+  push:
+    paths:
+      - voice-places-unsigned.apk
+      - .github/workflows/sign-apk.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sign the APK
+        run: |
+          set -e
+          keytool -genkeypair -keystore app.keystore -alias voiceplaces -keyalg RSA -keysize 2048 -validity 10000 -storepass voiceplaces -keypass voiceplaces -dname 'CN=Voice Places,OU=App,O=Lab,L=Casa,S=Casa,C=MA'
+          curl -sSL -o uber-apk-signer.jar https://github.com/patrickfav/uber-apk-signer/releases/download/v1.3.0/uber-apk-signer-1.3.0.jar
+          java -jar uber-apk-signer.jar --apks voice-places-unsigned.apk --ks app.keystore --ksAlias voiceplaces --ksPass pass:voiceplaces --ksKeyPass pass:voiceplaces --out signed
+          ls -la signed
+          f=$(ls signed/*signed.apk | head -n1)
+          cp "$f" voice-places-signed.apk
+          ls -la voice-places-signed.apk
+      - name: Commit signed APK
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f voice-places-signed.apk
+          git commit -m 'Signed APK [skip ci]'
+          git push
